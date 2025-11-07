@@ -43,8 +43,11 @@ from homeassistant.helpers.trigger_template_entity import (
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
 _LOGGER = logging.getLogger(__name__)
+CONF_IS_ON_HEADERS = "is_on_headers"
+IS_ON_METHOD = "is_on_method"
 CONF_BODY_OFF = "body_off"
 CONF_BODY_ON = "body_on"
+CONF_BODY_IS_ON = "body_is_on"
 CONF_IS_ON_TEMPLATE = "is_on_template"
 CONF_STATE_RESOURCE = "state_resource"
 
@@ -57,9 +60,11 @@ TRIGGER_ENTITY_OPTIONS = (
 )
 
 DEFAULT_METHOD = "post"
+DEFAULT_IS_ON_METHOD = "get"
 DEFAULT_BODY_OFF = "OFF"
 DEFAULT_BODY_ON = "ON"
-DEFAULT_NAME = "REST Switch"
+DEFAULT_BODY_IS_ON = "INFO"
+DEFAULT_NAME = "RESTfuller Switch"
 DEFAULT_TIMEOUT = 10
 DEFAULT_VERIFY_SSL = True
 
@@ -71,14 +76,19 @@ PLATFORM_SCHEMA = SWITCH_PLATFORM_SCHEMA.extend(
         vol.Required(CONF_RESOURCE): cv.url,
         vol.Optional(CONF_STATE_RESOURCE): cv.url,
         vol.Optional(CONF_HEADERS): {cv.string: cv.template},
+        vol.Optional(CONF_IS_ON_HEADERS): {cv.string: cv.string},
         vol.Optional(CONF_PARAMS): {cv.string: cv.template},
         vol.Optional(CONF_BODY_OFF, default=DEFAULT_BODY_OFF): cv.template,
         vol.Optional(CONF_BODY_ON, default=DEFAULT_BODY_ON): cv.template,
+        vol.Optional(CONF_BODY_IS_ON, default=DEFAULT_BODY_IS_ON): cv.template,
         vol.Optional(CONF_IS_ON_TEMPLATE): vol.All(
             cv.template, ValueTemplate.from_template
         ),
         vol.Optional(CONF_METHOD, default=DEFAULT_METHOD): vol.All(
             vol.Lower, vol.In(SUPPORT_REST_METHODS)
+        ),
+        vol.Optional(IS_ON_METHOD, default=DEFAULT_IS_ON_METHOD): vol.All(
+            vol.Lower, vol.In([*SUPPORT_REST_METHODS, "get"])
         ),
         vol.Optional(CONF_DEVICE_CLASS): DEVICE_CLASSES_SCHEMA,
         vol.Optional(CONF_TIMEOUT, default=DEFAULT_TIMEOUT): cv.positive_int,
@@ -145,11 +155,14 @@ class RestSwitch(ManualTriggerEntity, SwitchEntity):
         self._resource: str = config[CONF_RESOURCE]
         self._state_resource: str = config.get(CONF_STATE_RESOURCE) or self._resource
         self._method: str = config[CONF_METHOD]
+        self._is_on_method: str = config[IS_ON_METHOD]
         self._headers: dict[str, template.Template] | None = config.get(CONF_HEADERS)
+        self._is_on_headers: dict[str, template.Template] | None = config.get(CONF_IS_ON_HEADERS)
         self._params: dict[str, template.Template] | None = config.get(CONF_PARAMS)
         self._auth = auth
         self._body_on: template.Template = config[CONF_BODY_ON]
         self._body_off: template.Template = config[CONF_BODY_OFF]
+        self._body_is_on: template.Template = config[CONF_BODY_IS_ON]
         self._is_on_template: ValueTemplate | None = config.get(CONF_IS_ON_TEMPLATE)
         self._timeout: int = config[CONF_TIMEOUT]
         self._verify_ssl: bool = config[CONF_VERIFY_SSL]
@@ -224,9 +237,20 @@ class RestSwitch(ManualTriggerEntity, SwitchEntity):
         """Get the latest data from REST API and update the state."""
         websession = get_async_client(hass, self._verify_ssl)
 
-        rendered_headers = template.render_complex(self._headers, parse_result=False)
+        rendered_headers = template.render_complex(self._is_on_headers, parse_result=False)
         rendered_params = template.render_complex(self._params)
 
+        if self._is_on_method != "get":
+            body_is_on_t = self._body_is_on.async_render(parse_result=False)
+
+            return await getattr(websession, self._is_on_method)(
+                self._state_resource,
+                auth=self._auth,
+                content=bytes(body_is_on_t, "utf-8"),
+                headers=rendered_headers,
+                params=rendered_params,
+                timeout=self._timeout,
+            )
         return await websession.get(
             self._state_resource,
             auth=self._auth,

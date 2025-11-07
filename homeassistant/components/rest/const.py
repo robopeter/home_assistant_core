@@ -2,7 +2,7 @@
 
 from homeassistant.util.ssl import SSLCipherList
 
-DOMAIN = "rest"
+DOMAIN = "restfuller"
 
 DEFAULT_METHOD = "GET"
 DEFAULT_VERIFY_SSL = True
@@ -12,18 +12,18 @@ DEFAULT_ENCODING = "UTF-8"
 CONF_ENCODING = "encoding"
 CONF_SSL_CIPHER_LIST = "ssl_cipher_list"
 
-DEFAULT_BINARY_SENSOR_NAME = "REST Binary Sensor"
-DEFAULT_SENSOR_NAME = "REST Sensor"
+DEFAULT_BINARY_SENSOR_NAME = "RESTfuller Binary Sensor"
+DEFAULT_SENSOR_NAME = "RESTfuller Sensor"
 CONF_JSON_ATTRS = "json_attributes"
 CONF_JSON_ATTRS_PATH = "json_attributes_path"
 
-REST_IDX = "rest_idx"
+REST_IDX = "restfuller_idx"
 PLATFORM_IDX = "platform_idx"
 
 COORDINATOR = "coordinator"
-REST = "rest"
+REST = "restfuller"
 
-REST_DATA = "rest_data"
+REST_DATA = "restfuller_data"
 
 METHODS = ["POST", "GET"]
 
